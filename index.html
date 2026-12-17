@@ -380,8 +380,16 @@ function drawWeight(c, x, y, m, ang, lift) { // quả cân gang có móc treo; (
   c.beginPath(); c.moveTo(-s * 0.22, 0); c.lineTo(s * 0.22, 0); c.quadraticCurveTo(s * 0.48, bodyH * 0.35, s * 0.46, bodyH); c.lineTo(-s * 0.46, bodyH); c.quadraticCurveTo(-s * 0.48, bodyH * 0.35, -s * 0.22, 0); c.closePath();
   const g = c.createLinearGradient(-s * 0.5, 0, s * 0.5, 0); g.addColorStop(0, '#1d1f21'); g.addColorStop(0.3, '#6b7177'); g.addColorStop(0.5, '#8d949a'); g.addColorStop(0.75, '#3e4347'); g.addColorStop(1, '#16181a'); c.fillStyle = g; c.fill(); c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 1; c.stroke();
   c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(-s * 0.4, bodyH * 0.88, s * 0.8, bodyH * 0.06);
-  c.fillStyle = '#e0c068'; c.font = `900 ${Math.max(9, s * 0.3)}px "Segoe UI", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(m + 'kg', 0, bodyH * 0.6); c.restore();
+  c.fillStyle = '#e0c068'; c.font = `900 ${Math.max(9, s * 0.3)}px "Segoe UI", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(m + 'kg', 0, bodyH * 0.6);
+  c.strokeStyle = '#2b2d2f'; c.lineWidth = 2.5; c.beginPath(); c.arc(0, bodyH + D * 0.07, D * 0.07, 0, TAU); c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = 1; c.beginPath(); c.arc(0, bodyH + D * 0.07, D * 0.07, -2.4, -1.2); c.stroke(); c.restore();
 }
+const wLen = m => D * 0.35 + wSize(m) * (0.16 + 0.85) + D * 0.14; // từ móc trên tới móc dưới
+function chainOf(k) { return weights.filter(w => w.x === k).sort((a, b) => a.z - b.z); }
+function layoutChains() { // tính vị trí từng quả cân trong chuỗi treo (cả chuỗi lắc theo quả trên cùng)
+  for (let k = -6; k <= 6; k++) { const ch = chainOf(k); if (!ch.length) continue; let [px, py] = hookPos(k); py += D * 0.12; const a = ch[0].ang;
+    for (const w of ch) { w.px = px; w.py = py; w.da = a; const L = wLen(w.m); px += -Math.sin(a) * L; py += Math.cos(a) * L; } }
+}
+function chainEnd(k) { const ch = chainOf(k); if (!ch.length) { const [hx, hy] = hookPos(k); return [hx, hy + D * 0.12]; } const w = ch[ch.length - 1], L = wLen(w.m); return [w.px - Math.sin(w.da) * L, w.py + Math.cos(w.da) * L]; }
 function drawLoad(c, k, x) { // vật đặt trên đòn gỗ
   const m = LOADS[k].m, s = D * (0.55 + Math.cbrt(m) * 0.38), [px, py] = topPos(x, 0); c.save(); c.translate(px, py); c.rotate(tilt);
   const sh = (r, h) => { c.fillStyle = 'rgba(0,0,0,0.25)'; c.beginPath(); c.ellipse(2, -1, r, h, 0, 0, TAU); c.fill(); };
@@ -407,17 +415,19 @@ const sfx = {
   drop(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); modal(t, 260, 0.3, MAT.wood, 0.2, p); modal(t, 700, 0.12, MAT.metal, 0.3, p); },
   load(x) { if (!ok()) return; const t = AC.currentTime; modal(t, 180, 0.3, MAT.wood, 0.18, panTo(x)); },
   release() { if (!ok()) return; const t = AC.currentTime; for (const d of [0, 0.06]) { modal(t + d, 320, 0.35, MAT.wood, 0.15); nz(t + d, 0.05, 0.2, { type: 'bandpass', f0: 1200, q: 1 }); } },
-  thud(k) { if (!ok()) return; const t = AC.currentTime; modal(t, 110, 0.5 * k, MAT.wood, 0.3, sfxBus, { nzk: 1, nzf: 500 }); nz(t, 0.25, 0.3 * k, { type: 'lowpass', f0: 400, f1: 80 }); },
+  thud(k) { if (!ok()) return; const t = AC.currentTime; modal(t, 190, 0.3 * k, MAT.wood, 0.18, sfxBus, { nzk: 0.7, nzf: 1400 }); modal(t, 85, 0.25 * k, [1, 2.1], 0.12); nz(t, 0.08, 0.2 * k, { type: 'bandpass', f0: 900, f1: 400, q: 1 }); for (let i = 1; i < 4; i++) modal(t + 0.04 + i * 0.05, rand(2000, 3200), 0.025 * k, MAT.metal, 0.05); },
   balanced() { if (!ok()) return; const t = AC.currentTime; [79, 84, 88, 91].forEach((m, i) => osc('sine', mf(m), t + i * 0.1, 1.2, 0.08, { rev: 0.6 })); }
 };
-function creakUpdate(w) { if (!ok()) return; if (!creak) { const o = AC.createOscillator(), g = AC.createGain(), bp = AC.createBiquadFilter(), am = AC.createOscillator(), ag = AC.createGain(); o.type = 'sawtooth'; o.frequency.value = 70; bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 6; am.frequency.value = 23; ag.gain.value = 0.5; am.connect(ag); ag.connect(g.gain); g.gain.value = 0; o.connect(bp); bp.connect(g); g.connect(sfxBus); o.start(); am.start(); creak = { o, g, bp, am }; }
-  const v = clamp(Math.abs(w) * 1.6, 0, 1), t = AC.currentTime; creak.g.gain.setTargetAtTime(v * 0.12, t, 0.05); creak.o.frequency.setTargetAtTime(55 + v * 50, t, 0.05); creak.am.frequency.setTargetAtTime(14 + v * 30, t, 0.05); creak.bp.frequency.setTargetAtTime(700 + v * 900, t, 0.05); }
+let creakAcc = 0;
+function creakUpdate(w, dt) { // trục gỗ ma sát: chuỗi tiếng "kẹt" ngắn rời rạc, nhanh dần theo tốc độ nghiêng
+  const v = Math.abs(w); if (v < 0.03 || !dt || !ok()) return; creakAcc += dt * (6 + v * 70); if (creakAcc < 1) return; creakAcc -= 1; if (creakAcc > 1) creakAcc = 0;
+  const t = AC.currentTime, f = 380 + v * 500 + rand(-40, 40), vol = clamp(v * 0.5, 0.03, 0.14); modal(t, f, vol, MAT.wood, 0.05, sfxBus, { nzk: 0.8, nzf: f * 2.5, dk: 1.2 }); }
 
 /* ---------------- điều khiển ---------------- */
-function nearestHook(x, y) { let best = null, bd = D * 0.9; for (let k = -6; k <= 6; k++) { if (!k) continue; const [hx, hy] = hookPos(k); const d = Math.hypot(x - hx, y - (hy + D * 0.6)); if (d < bd) { bd = d; best = k; } } return best; }
+function nearestHook(x, y) { layoutChains(); let best = null, bd = D * 0.9; for (let k = -6; k <= 6; k++) { if (!k) continue; const [hx, hy] = hookPos(k), [ex, ey] = chainEnd(k), n = chainOf(k).length; if (n >= 3) continue; for (const [px, py] of [[hx, hy + D * 0.6], [ex, ey + D * 0.5]]) { const d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = k; } } } return best; }
 function hitBtn(x, y) { return btns.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) || null; }
 function pickAt(x, y) {
-  for (const w of weights) { const [hx, hy] = hookPos(w.x), s = wSize(w.m); if (Math.abs(x - hx) < s * 0.55 && y > hy && y < hy + D * 0.5 + s * 1.1) return { src: 'beam', w }; }
+  layoutChains(); for (const w of weights) { const s = wSize(w.m); if (Math.abs(x - w.px) < s * 0.55 && y > w.py && y < w.py + wLen(w.m)) return { src: 'beam', w }; }
   for (const t of tray) { if (t.used) continue; const s = wSize(t.m); if (Math.abs(x - t.hx) < s * 0.6 && y > t.hy - 10 && y < t.hy + D * 0.5 + s * 1.1) return { src: 'tray', t }; }
   return null;
 }
@@ -430,7 +440,7 @@ function down(x, y) {
 function move(x, y) { hoverB = hitBtn(x, y); if (drag) { drag.vx = x - drag.x; drag.x = x; drag.y = y - D * 0.1; hoverHook = nearestHook(x, y); } }
 function up(x, y) {
   if (!drag) return; const k = nearestHook(x, y);
-  if (k != null) { weights.push({ m: drag.m, k: drag.k, x: k, ang: clamp(drag.vx * 0.02, -0.6, 0.6), av: 0 }); const [hx] = hookPos(k); sfx.hang(drag.m, hx); }
+  if (k != null) { const ch = chainOf(k); weights.push({ m: drag.m, k: drag.k, x: k, z: ch.length ? ch[ch.length - 1].z + 1 : 0, ang: ch.length ? ch[0].ang : clamp(drag.vx * 0.02, -0.6, 0.6), av: ch.length ? ch[0].av : 0 }); if (ch.length) { ch[0].av += clamp(drag.vx * 0.05, -1, 1); toast(`🔗 Móc nối: ${ch.length + 1} quả cân cùng treo ở ô ${Math.abs(k)}`, 1600); } const [hx] = hookPos(k); sfx.hang(drag.m, hx); if (ch.length) sfx.hang(drag.m * 2, hx); }
   else { tray[drag.k].used = false; sfx.drop(x); }
   drag = null; hoverHook = null; updHud(); omega += 0;
 }
@@ -449,7 +459,7 @@ const GAME = {
       <div class="lv">${LEVELS.map((L, i) => `<div class="${unlocked(i) ? '' : 'lock'} ${i === cur ? 'cur' : ''}" data-act="lv" data-i="${i}">${unlocked(i) ? i + 1 : '🔒'}<small>${'★'.repeat(prog.stars[i] || 0) || '&nbsp;'}</small></div>`).join('')}</div>
       <p class="sub">⭐ ${tot} sao · đã qua ${cnt}/${LEVELS.length} màn</p>${menuButtons()}
       <ul class="how"><li><b>Kéo</b> quả cân gang từ kệ và <b>thả</b> vào móc dưới đòn gỗ (camera: chụm tay để cầm, mở tay để thả).</li><li>Mỗi bên có <b>mômen = khối lượng × số ô</b> tính từ điểm tựa. Hai bên bằng nhau thì đòn nằm ngang.</li>
-      <li>Bấm <b>🔓 Thả chốt</b> để bỏ hai cột chống và xem đòn gỗ nghiêng về đâu.</li><li>Dùng càng ít quả cân càng được nhiều ⭐.</li></ul>`);
+      <li>Bấm <b>🔓 Thả chốt</b> để bỏ hai cột chống và xem đòn gỗ nghiêng về đâu.</li><li>🔗 Quả cân có <b>móc ở đáy</b>: thả quả cân vào dưới một quả đang treo để <b>móc nối</b> (tối đa 3 quả/ô) – khối lượng cộng dồn ở ô đó.</li><li>Dùng càng ít quả cân càng được nhiều ⭐.</li></ul>`);
   },
   action(act, el) {
     if (act === 'lv') { const i = +el.dataset.i; if (!unlocked(i)) return; GAME.sel = i; card.querySelectorAll('.lv div').forEach(d => d.classList.toggle('cur', +d.dataset.i === i)); return; }
@@ -466,8 +476,8 @@ const GAME = {
     const tq = torque();
     if (!held) { const I = 60 + weights.length * 6, acc = tq * 0.5 * Math.cos(tilt) / I * 40 - omega * 2.2; omega += acc * dt; tilt += omega * dt; const lim = 0.3;
       if (Math.abs(tilt) > lim) { if (Math.abs(omega) > 0.08) { sfx.thud(clamp(Math.abs(omega) * 1.5, 0.2, 1)); for (let i = 0; i < 10; i++) dust.push({ x: beam.cx + Math.sign(tilt) * D * 6.5, y: H - 110 * U, vx: rand(-60, 60), vy: rand(-60, -10), life: rand(0.4, 0.9) }); } tilt = Math.sign(tilt) * lim; omega = -omega * 0.25; }
-      creakUpdate(omega);
-    } else { tilt += (0 - tilt) * Math.min(1, dt * 6); omega = 0; if (creak) creakUpdate(0); }
+      creakUpdate(omega, dt);
+    } else { tilt += (0 - tilt) * Math.min(1, dt * 6); omega = 0; }
     for (const w of weights) { w.av += (-w.ang * 40 - w.av * 2.5 - omega * 6) * dt; w.ang += w.av * dt; }
     if (drag) drag.ang = lerp(drag.ang || 0, clamp(-drag.vx * 0.03, -0.6, 0.6), 0.2), drag.vx *= 0.85;
     for (const p of dust) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; p.life -= dt; } dust = dust.filter(p => p.life > 0);
@@ -479,12 +489,12 @@ const GAME = {
     drawBg(c); if (!lv || app === 'menu') return;
     drawBeam(c, t);
     for (const [k, x] of lv.loads) drawLoad(c, k, x);
-    for (const w of weights) { const [hx, hy] = hookPos(w.x); drawWeight(c, hx, hy + D * 0.12, w.m, w.ang); }
+    layoutChains(); for (const w of weights) drawWeight(c, w.px, w.py, w.m, w.da);
     // kệ quả cân
     const ty = H - 150 * U; for (const sg of [...new Set(tray.map(t => t.seg && t.seg.join(',')))].filter(Boolean)) { const [a, b] = sg.split(',').map(Number); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(a + 4, ty - 3, b - a, 7); c.fillStyle = '#5d3b1e'; c.fillRect(a, ty - 8, b - a, 8); c.fillStyle = 'rgba(255,255,255,0.15)'; c.fillRect(a, ty - 8, b - a, 2); }
     for (const tr of tray) { c.strokeStyle = '#3a3a3a'; c.lineWidth = 3; c.beginPath(); c.moveTo(tr.hx, ty - 8); c.lineTo(tr.hx, ty); c.stroke(); if (!tr.used) drawWeight(c, tr.hx, ty, tr.m, Math.sin(t * 1.5 + tr.k) * 0.03); }
     // móc gợi ý khi kéo
-    if (drag && hoverHook != null) { const [hx, hy] = hookPos(hoverHook); c.strokeStyle = 'rgba(255,235,59,0.9)'; c.lineWidth = 3; c.beginPath(); c.arc(hx, hy + D * 0.12, D * 0.22, 0, TAU); c.stroke(); }
+    if (drag && hoverHook != null) { const [hx, hy0] = chainEnd(hoverHook), hy = hy0 - D * 0.12; c.strokeStyle = 'rgba(255,235,59,0.9)'; c.lineWidth = 3; c.beginPath(); c.arc(hx, hy + D * 0.12, D * 0.22, 0, TAU); c.stroke(); }
     // mômen hai bên
     const [l, r] = sides(), y0 = beam.cy - D * 2.6; c.font = `800 ${16 * U}px "Segoe UI", sans-serif`; c.textAlign = 'center';
     const tag = (x, txt, col) => { const w = c.measureText(txt).width + 20; c.fillStyle = 'rgba(40,25,10,0.75)'; roundRect(c, x - w / 2, y0 - 16 * U, w, 28 * U, 10); c.fill(); c.fillStyle = col; c.fillText(txt, x, y0 + 4 * U); };
@@ -512,7 +522,7 @@ function winCard() {
     <div class="row">${LV + 1 < LEVELS.length ? `<button class="btn" data-act="next">▶ Màn ${LV + 2}</button>` : ''}<button class="btn ghost" data-act="replay">🔁 Chơi lại</button><button class="btn ghost" data-act="menu">☰ Chọn màn</button></div>`);
   [0, 1, 2].forEach(i => i < st && setTimeout(() => kitSfx.star(i), 300 + i * 220));
 }
-window.__ctb = { load: loadLevel, place(list) { weights = []; tray.forEach(t => t.used = false); for (const [k, x] of list) { tray[k].used = true; weights.push({ m: tray[k].m, k, x, ang: 0, av: 0 }); } updHud(); }, test: () => press('test'), bestPieces, get s() { return { LV, state, tilt, tq: torque(), n: weights.length, best: lv && lv.best }; } };
+window.__ctb = { load: loadLevel, place(list) { weights = []; tray.forEach(t => t.used = false); for (const [k, x] of list) { tray[k].used = true; weights.push({ m: tray[k].m, k, x, z: weights.filter(w => w.x === x).length, ang: 0, av: 0 }); } updHud(); }, test: () => press('test'), bestPieces, get s() { return { LV, state, tilt, tq: torque(), n: weights.length, best: lv && lv.best }; } };
 
 boot();
 </script>

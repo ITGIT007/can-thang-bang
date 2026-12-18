@@ -227,6 +227,8 @@ function hideCard() { screenEl.classList.add('hidden'); }
 function showLoading(a, b) { showCard(`<h2>⏳ ${a}</h2>${b ? `<p class="sub">${b}</p>` : ''}`); }
 let toastT = null; function toast(html, ms) { const el = $('toast'); el.innerHTML = html; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms || 3000); }
 function setHud(html) { $('hudL').innerHTML = html; }
+function hudBottom(d) { const e = $('hud'), r = e && e.getBoundingClientRect(); return r && r.height ? r.bottom + (d == null ? 6 : d) : 60 * U; }
+let hudH0 = 0; if (window.ResizeObserver) new ResizeObserver(() => { const h = $('hud').getBoundingClientRect().height; if (Math.abs(h - hudH0) > 2) { hudH0 = h; if (app === 'play' && GAME.resize) GAME.resize(); } }).observe($('hud'));
 let opts = { music: true }, prof = { name: '' }, board = { list: [] };
 function boardTable(list, me) { return list.length ? `<table class="lb">${list.map((e, i) => `<tr class="${e === me ? 'me' : ''}"><td>${['🥇', '🥈', '🥉'][i] || i + 1}</td><td>${escH(e.n)}${e.x ? ` <small style="opacity:.7">${escH(e.x)}</small>` : ''}</td><td>${GAME.fmt ? GAME.fmt(e.s) : e.s}</td></tr>`).join('')}</table>` : '<p class="sub">Chưa có ai</p>'; }
 // ghi điểm vào bảng; trả về html phần xếp hạng (ô nhập tên)
@@ -323,14 +325,15 @@ function updHud() { setHud(`<div class="pill">⚖️ Màn <b>${LV + 1}</b></div>
 
 /* ---------------- bố cục ---------------- */
 function layout() {
-  const L = Math.min(W * 0.86, (H - 160 * U) * 1.6, 980 * U); D = L / 14.6; beam = { cx: W / 2, cy: Math.max(150 * U, H * 0.36), len: D * 14.6, th: D * 0.42 };
+  const L = Math.min(W * (W < H ? 0.96 : 0.86), (H - 160 * U) * 1.6, 980 * U); D = L / 14.6; beam = { cx: W / 2, cy: Math.max(hudBottom(70 * U), H * (W < H ? 0.3 : 0.36)), len: D * 14.6, th: D * 0.42 };
   const by = H - 52 * U; btns = [{ id: 'test', label: '🔓 Thả chốt', col: '#2e7d32', x: W - 170 * U, y: by - 18 * U, w: 156 * U, h: 46 * U }, { id: 'reset', label: '↺ Gỡ hết', col: '#6d4c41', x: W - 170 * U, y: by - 70 * U, w: 156 * U, h: 44 * U }];
   bgCv = null; if (tray.length) placeTray();
 }
+const trayY = () => W < H ? Math.min(H - 150 * U, beam.cy + D * 10) : H - 150 * U;
 function placeTray() { // xếp quả cân hai bên chân đế, tránh chân đế và nút bấm
   const n = tray.length, segs = [[24 * U, beam.cx - D * 1.7], [beam.cx + D * 1.7, W - 184 * U]].filter(([a, b]) => b - a > 40 * U), tot = segs.reduce((s, [a, b]) => s + b - a, 0); let k = 0;
-  for (const [a, b] of segs) { const cnt = segs.length === 1 ? n : (b - a === Math.max(...segs.map(q => q[1] - q[0])) ? Math.ceil(n * (b - a) / tot) : Math.floor(n * (b - a) / tot)); const m = Math.min(cnt, n - k); for (let j = 0; j < m; j++, k++) { tray[k].hx = a + (b - a) * (j + 0.5) / m; tray[k].hy = H - 150 * U; tray[k].seg = [a, b]; } }
-  for (; k < n; k++) { tray[k].hx = 40 * U + k * 50 * U; tray[k].hy = H - 150 * U; } }
+  for (const [a, b] of segs) { const cnt = segs.length === 1 ? n : (b - a === Math.max(...segs.map(q => q[1] - q[0])) ? Math.ceil(n * (b - a) / tot) : Math.floor(n * (b - a) / tot)); const m = Math.min(cnt, n - k); for (let j = 0; j < m; j++, k++) { tray[k].hx = a + (b - a) * (j + 0.5) / m; tray[k].hy = trayY(); tray[k].seg = [a, b]; } }
+  for (; k < n; k++) { tray[k].hx = 40 * U + k * 50 * U; tray[k].hy = trayY(); } }
 function hookPos(x) { const ca = Math.cos(tilt), sa = Math.sin(tilt), dx = x * D, dy = beam.th * 0.5; return [beam.cx + dx * ca - dy * sa, beam.cy + dx * sa + dy * ca]; }
 function topPos(x, h) { const ca = Math.cos(tilt), sa = Math.sin(tilt), dx = x * D, dy = -beam.th * 0.5 - h; return [beam.cx + dx * ca - dy * sa, beam.cy + dx * sa + dy * ca]; }
 const wSize = m => D * (0.42 + Math.cbrt(m) * 0.32);
@@ -491,7 +494,7 @@ const GAME = {
     for (const [k, x] of lv.loads) drawLoad(c, k, x);
     layoutChains(); for (const w of weights) drawWeight(c, w.px, w.py, w.m, w.da);
     // kệ quả cân
-    const ty = H - 150 * U; for (const sg of [...new Set(tray.map(t => t.seg && t.seg.join(',')))].filter(Boolean)) { const [a, b] = sg.split(',').map(Number); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(a + 4, ty - 3, b - a, 7); c.fillStyle = '#5d3b1e'; c.fillRect(a, ty - 8, b - a, 8); c.fillStyle = 'rgba(255,255,255,0.15)'; c.fillRect(a, ty - 8, b - a, 2); }
+    const ty = trayY(); for (const sg of [...new Set(tray.map(t => t.seg && t.seg.join(',')))].filter(Boolean)) { const [a, b] = sg.split(',').map(Number); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(a + 4, ty - 3, b - a, 7); c.fillStyle = '#5d3b1e'; c.fillRect(a, ty - 8, b - a, 8); c.fillStyle = 'rgba(255,255,255,0.15)'; c.fillRect(a, ty - 8, b - a, 2); }
     for (const tr of tray) { c.strokeStyle = '#3a3a3a'; c.lineWidth = 3; c.beginPath(); c.moveTo(tr.hx, ty - 8); c.lineTo(tr.hx, ty); c.stroke(); if (!tr.used) drawWeight(c, tr.hx, ty, tr.m, Math.sin(t * 1.5 + tr.k) * 0.03); }
     // móc gợi ý khi kéo
     if (drag && hoverHook != null) { const [hx, hy0] = chainEnd(hoverHook), hy = hy0 - D * 0.12; c.strokeStyle = 'rgba(255,235,59,0.9)'; c.lineWidth = 3; c.beginPath(); c.arc(hx, hy + D * 0.12, D * 0.22, 0, TAU); c.stroke(); }

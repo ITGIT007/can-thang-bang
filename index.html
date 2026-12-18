@@ -222,8 +222,12 @@ const keys = {}; window.addEventListener('keydown', e => { keys[e.key] = 1; if (
 
 /* ---------- màn hình, bảng xếp hạng ---------- */
 const screenEl = $('screen'), card = $('card');
-function showCard(html) { card.innerHTML = html; screenEl.classList.remove('hidden'); card.scrollTop = 0; card.querySelectorAll('[data-act]').forEach(el => el.onclick = () => doAction(el.dataset.act, el)); const cb = $('optMusic'); if (cb) cb.onchange = () => setMusic(cb.checked); }
-function hideCard() { screenEl.classList.add('hidden'); }
+let autoT = null; function stopAuto(keep) { clearInterval(autoT); autoT = null; const nx = card.querySelector('[data-act=next] .autoN'); if (nx && !keep) nx.textContent = ''; }
+function armAuto() { const nx = card.querySelector('[data-act=next]'); if (!nx || opts.autoNext === false) return; const sp = document.createElement('small'); sp.className = 'autoN'; sp.style.cssText = 'opacity:.8;margin-left:6px;font-weight:600'; nx.appendChild(sp); let n = GAME.autoNextSec || 6;
+  const tick = () => { sp.textContent = `(tự qua sau ${n}s)`; if (n-- <= 0) { stopAuto(); if (!screenEl.classList.contains('hidden') && card.contains(nx)) nx.click(); } }; tick(); autoT = setInterval(tick, 1000);
+  const cancel = e => { if (nx.contains(e.target)) return; stopAuto(); }; card.addEventListener('pointerdown', cancel, { once: true }); card.addEventListener('input', cancel, { once: true }); card.addEventListener('keydown', cancel, { once: true }); }
+function showCard(html) { stopAuto(); card.innerHTML = html; screenEl.classList.remove('hidden'); card.scrollTop = 0; card.querySelectorAll('[data-act]').forEach(el => el.onclick = () => doAction(el.dataset.act, el)); const cb = $('optMusic'); if (cb) cb.onchange = () => setMusic(cb.checked); setTimeout(armAuto, 0); }
+function hideCard() { stopAuto(); screenEl.classList.add('hidden'); }
 function showLoading(a, b) { showCard(`<h2>⏳ ${a}</h2>${b ? `<p class="sub">${b}</p>` : ''}`); }
 let toastT = null; function toast(html, ms) { const el = $('toast'); el.innerHTML = html; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms || 3000); }
 function setHud(html) { $('hudL').innerHTML = html; }
@@ -301,7 +305,17 @@ const LEVELS = [
   { loads: [['rock', -4], ['apple', 1]], inv: [1, 2, 3, 4, 5] },
   { loads: [['melon', -5], ['sack', 3]], inv: [1, 2, 2, 3] },
   { loads: [['anvil', -6], ['log', 2]], inv: [2, 3, 4, 5, 5] },
-  { loads: [['melon', -6], ['pumpkin', -4], ['apple', 3]], inv: [1, 2, 3, 4, 5, 5] }
+  { loads: [['melon', -6], ['pumpkin', -4], ['apple', 3]], inv: [1, 2, 3, 4, 5, 5] },
+  { loads: [['anvil',-5],['melon',-2]], inv: [1,2,3,3,4] },
+  { loads: [['rock',-6],['cabbage',-6]], inv: [2,2,3,4,5] },
+  { loads: [['log',-4],['anvil',3],['apple',-6]], inv: [1,1,2,2] },
+  { loads: [['sack',-5],['sack',-3],['pumpkin',2]], inv: [1,2,2,3,5] },
+  { loads: [['anvil',-6],['rock',-1]], inv: [2,3,3,4,4] },
+  { loads: [['melon',-6],['log',-5],['cabbage',4]], inv: [1,2,3,4,4,5] },
+  { loads: [['rock',-5],['anvil',-2],['melon',5]], inv: [1,1,2,2,3] },
+  { loads: [['anvil',-6],['anvil',-4]], inv: [2,3,4,4,5,5] },
+  { loads: [['log',-6],['rock',-3],['sack',-2],['apple',6]], inv: [1,2,3,3,4] },
+  { loads: [['anvil',-5],['rock',-5],['melon',-1],['pumpkin',3]], inv: [2,3,4,5,5,5] }
 ];
 const prog = loadLS('ctb_prog', { stars: {}, best: {} });
 let LV = 0, lv = null, weights = [], tilt = 0, omega = 0, held = true, beam = {}, D = 40, tray = [], drag = null, hoverHook = null, banner = null, state = 'build', testT = 0, attempts = 0, btns = [], hoverB = null, bgCv = null, dust = [];

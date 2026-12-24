@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="e03eb48e3082">
+<meta name="build" content="5485988608b5">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#ffd54f">
 <title>Cân Thăng Bằng – Đòn Bẩy Vui</title>
@@ -804,7 +804,16 @@ function press(id) {
   if (id === 'test') { if (state !== 'build') return; if (!weights.length) { toast('Hãy treo ít nhất một quả cân lên đòn gỗ!', 2200); return; } held = false; state = 'test'; testT = 0; attempts++; sfx.release(); }
 }
 
+// gợi ý: thêm ít quả cân nhất để hai bên bằng nhau, giữ nguyên những quả đã treo
+function balHint() {
+  if (state !== 'build') return 'Xem đòn gỗ nghiêng về bên nào nhé!'; const need = -torque();
+  if (!need && weights.length) { const b = btns.find(q => q.id === 'test'); return [{ from: () => [b.x + b.w / 2, b.y + b.h / 2], kind: 'tap', text: '💡 Hai bên bằng nhau rồi! Bấm Thả chốt' }]; }
+  const fr = tray.filter(t => !t.used); let best = null; const go = (i, sum, a) => { if (best && a.length >= best.length) return; if (sum === need && a.length) { best = a.slice(); return; } if (i >= fr.length) return; for (let x = 1; x <= 6; x++) for (const p of [x, -x]) if (chainOf(p).length + a.filter(q => q[1] === p).length < 3) { a.push([fr[i], p]); go(i + 1, sum + fr[i].m * p, a); a.pop(); } go(i + 1, sum, a); }; go(0, 0, []);
+  if (best && weights.length + best.length <= lv.best + 2) { const [t, x] = best[0], [l, r] = sides(); return [{ from: () => [t.hx, t.hy + D * 0.4], to: () => hookPos(x), kind: 'drag', text: `💡 Trái ${l}, phải ${r}. Treo quả ${t.m} vào móc số ${Math.abs(x)} bên ${x > 0 ? 'phải' : 'trái'}: thêm ${t.m} × ${Math.abs(x)} = ${t.m * Math.abs(x)}` }]; }
+  const w = weights[weights.length - 1]; layoutChains(); return w ? [{ from: () => [w.px, w.py + D * 0.5], to: () => [tray[w.k].hx, tray[w.k].hy], kind: 'drag', text: '💡 Gỡ quả cân này xuống rồi thử móc khác nhé' }] : [];
+}
 const GAME = {
+  hint: balHint,
   id: 'ctb', amb: 'farm', tutorial: () => { const t = tray.find(q => !q.used); return t ? [{ from: () => [t.hx, t.hy], to: () => hookPos(3), kind: 'drag', text: '⚖️ Kéo quả cân treo lên móc bên phải đòn gỗ, rồi bấm Thả chốt để thử' }] : []; }, title: '⚖️ CÂN THĂNG BẰNG', hands: 1, tempo: 90, player: 'Nhà vật lý nhí', boardTitle: 'Tổng điểm sao các màn', fmt: s => s + ' điểm',
   camHint: '☝️ Ngón trỏ chỉ vào quả cân · 🤏 chụm ngón cái + ngón trỏ để cầm, di chuyển, thả ra để treo',
   menu() {

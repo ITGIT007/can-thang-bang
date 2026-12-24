@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="5485988608b5">
+<meta name="build" content="77e62a0c3795">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#ffd54f">
 <title>Cân Thăng Bằng – Đòn Bẩy Vui</title>
@@ -861,9 +861,9 @@ const GAME = {
     // mômen hai bên
     const [l, r] = sides(), y0 = beam.cy - D * 2.6; c.font = `800 ${Math.max(15, 18 * U)}px "Baloo 2", "Segoe UI", sans-serif`; c.textAlign = 'center';
     const tag = (x, txt, col) => { const w = c.measureText(txt).width + 20; const th0 = Math.max(28, 32 * U); c.fillStyle = INK; roundRect(c, x - w / 2, y0 - th0 * 0.58 + 4, w, th0, th0 / 2); c.fill(); c.fillStyle = col; roundRect(c, x - w / 2, y0 - th0 * 0.58, w, th0, th0 / 2); c.fill(); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke(); c.fillStyle = INK; c.fillText(txt, x, y0 + 4 * U); };
-    tag(beam.cx - D * 4, `⬅ Trái: ${l}`, l > r ? '#ffab91' : CREAM); tag(beam.cx + D * 4, `Phải: ${r} ➡`, r > l ? '#ffab91' : CREAM);
+    const tw = W > H ? Math.max(D * 1.5, c.measureText('Phải: 888 ➡').width / 2 + 16) : D * 4; tag(beam.cx - tw, `⬅ Trái: ${l}`, l > r ? '#ffab91' : CREAM); tag(beam.cx + tw, `Phải: ${r} ➡`, r > l ? '#ffab91' : CREAM);
     if (drag && hoverHook != null && typeof hoverHook === 'number' && hoverHook) { const n = Math.abs(hoverHook), m = drag.m, ex = n <= 5 ? Array(n).fill(m).join(' + ') + ' = ' + m * n : `${m} cộng ${n} lần = ${m * n}`; const tx = `Quả ${m} ở nấc ${n}: ${ex}`, w2 = c.measureText(tx).width + 24; c.fillStyle = '#fff59d'; roundRect(c, beam.cx - w2 / 2, y0 - 52 - 4 * U, w2, 32, 14); c.fill(); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke(); c.fillStyle = INK; c.fillText(tx, beam.cx, y0 - 31 - 4 * U); }
-    if (state === 'won' || (held && l === r)) { c.fillStyle = state === 'won' ? '#a5d6a7' : 'rgba(255,255,255,0.7)'; c.fillText(l === r ? '= cân bằng =' : '', beam.cx, y0 + 4 * U); }
+    if (state === 'won' || (held && l === r && !drag)) { c.fillStyle = state === 'won' ? '#a5d6a7' : 'rgba(255,255,255,0.7)'; c.fillText(l === r ? '= cân bằng =' : '', beam.cx, y0 + (W > H ? -26 : 4) * U); }
     drawButtons(c);
     for (const p of dust) { c.globalAlpha = clamp(p.life, 0, 1) * 0.6; c.fillStyle = '#c9b48f'; c.beginPath(); c.arc(p.x, p.y, 3, 0, TAU); c.fill(); } c.globalAlpha = 1;
     if (drag) drawWeight(c, drag.x, drag.y - D * 0.3, drag.m, drag.ang, true);
